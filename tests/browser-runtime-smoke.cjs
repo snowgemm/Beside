@@ -240,17 +240,78 @@ async function runMobile(browser) {
   }
 }
 
+
+async function runReducedMotion(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce'
+  });
+
+  try {
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.stack || error.message));
+
+    const response = await page.goto(baseURL, {
+      waitUntil: 'domcontentloaded',
+      timeout: 45000
+    });
+    assert.ok(response && response.ok(), 'reduced-motion: page did not return a successful HTTP response');
+
+    await page.waitForFunction(() =>
+      !!(window.Game && window.Game.ui && document.querySelector('#t-set')),
+      null,
+      { timeout: 45000 }
+    );
+    await page.locator('#t-set').click();
+    await page.locator('#menu.open').waitFor({ state: 'attached', timeout: 5000 });
+
+    const state = await page.evaluate(() => {
+      const menu = document.querySelector('#menu');
+      const panel = document.querySelector('#menu .menu-panel');
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      document.querySelector('#toasts').appendChild(toast);
+
+      const durationMs = value => Math.max(...value.split(',').map(part => {
+        const duration = part.trim();
+        const amount = Number.parseFloat(duration);
+        return duration.endsWith('ms') ? amount : amount * 1000;
+      }));
+
+      return {
+        preferenceDetected: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        overlayTransitionMs: durationMs(getComputedStyle(menu).transitionDuration),
+        panelTransitionMs: durationMs(getComputedStyle(panel).transitionDuration),
+        toastAnimationMs: durationMs(getComputedStyle(toast).animationDuration)
+      };
+    });
+
+    assert.equal(state.preferenceDetected, true, 'reduced-motion: browser preference was not detected');
+    assert.ok(state.overlayTransitionMs <= 0.1, 'reduced-motion: overlay transition was not reduced');
+    assert.ok(state.panelTransitionMs <= 0.1, 'reduced-motion: panel transition was not reduced');
+    assert.ok(state.toastAnimationMs <= 0.1, 'reduced-motion: toast animation was not reduced');
+    assert.equal(pageErrors.length, 0, 'reduced-motion: uncaught browser errors: ' + pageErrors.join('\\n'));
+
+    return state;
+  } finally {
+    await context.close();
+  }
+}
+
 (async () => {
   let browser;
   try {
     browser = await chromium.launch({ headless: true, args: browserArgs });
     const desktop = await runDesktop(browser);
     const mobile = await runMobile(browser);
+    const reducedMotion = await runReducedMotion(browser);
     process.stdout.write(JSON.stringify({
       status: 'passed',
       browser: browser.version(),
       desktop,
-      mobile
+      mobile,
+      reducedMotion
     }, null, 2) + '\n');
   } catch (error) {
     process.stderr.write((error && error.stack) || String(error) + '\n');

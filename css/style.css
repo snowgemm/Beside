@@ -365,3 +365,42 @@ body.map-expanded #btn-view,body.map-expanded #btn-attack,body.map-expanded #btn
   text-shadow:none;
 }
 #dev-mode .dev-lock button{width:100%}
+
+
+/* Motion design: make state changes legible without shifting interactive controls. */
+#inv .inv-panel,
+#menu .menu-panel {
+  opacity: 0;
+  transform: translateY(10px) scale(.99);
+  transition: opacity 180ms ease-out, transform 180ms cubic-bezier(.2, .75, .25, 1);
+}
+#inv.open .inv-panel,
+#menu.open .menu-panel {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+button:not(:disabled) {
+  transition: filter 120ms ease-out;
+}
+button:not(:disabled):active {
+  filter: brightness(.9);
+}
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover {
+    filter: brightness(1.06);
+  }
+}
+
+/* Keep feedback readable while removing non-essential movement on request. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
