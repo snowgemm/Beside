@@ -596,6 +596,10 @@ check('map, menu and landscape settings controls keep touch-friendly hit areas',
 check('keyboard focus is visible on map and button controls',
   styleSource.includes('button:focus-visible,#minimap:focus-visible{outline:2px solid var(--hi)') &&
   styleSource.includes('.menu-row select:focus-visible'));
+check('buttons provide subtle press feedback without replacing layout transforms',
+  styleSource.includes('transition:scale .09s ease-out,filter .09s ease-out') &&
+  styleSource.includes('button:active{scale:.97;filter:brightness(1.12)}') &&
+  indexSource.includes('css/style.css?v=20261126-motion-v2'));
 check('offline cache is bumped and versioned local assets prevent stale code from loading',
   swSource.includes("CACHE_NAME = 'besidevalley-shell-v35'") &&
   swSource.includes("url.searchParams.get('v')") &&
