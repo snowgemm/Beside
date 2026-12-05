@@ -338,6 +338,7 @@ check('environment asset loader preserves lit PBR materials and uses licensed te
   assetSource.includes('tree1.glb') && assetSource.includes('tree2.glb') && assetSource.includes('tree3.glb'));
 
 const mainSource = fs.readFileSync(path.join(jsDir, 'main.js'), 'utf8');
+const dungeonSource = fs.readFileSync(path.join(jsDir, 'dungeon.js'), 'utf8');
 check('shadow maps remain disabled at every graphics quality',
   mainSource.includes('renderer.shadowMap.enabled=false') &&
   !mainSource.includes('renderer.shadowMap.enabled=!!q.shadows'));
@@ -601,7 +602,7 @@ check('buttons provide subtle press feedback without replacing layout transforms
   styleSource.includes('button:active{scale:.97;filter:brightness(1.12)}') &&
   indexSource.includes('css/style.css?v=20261126-motion-v2'));
 check('offline cache is bumped and versioned local assets prevent stale code from loading',
-  swSource.includes("CACHE_NAME = 'besidevalley-shell-v35'") &&
+  swSource.includes("CACHE_NAME = 'besidevalley-shell-v37'") &&
   swSource.includes("url.searchParams.get('v')") &&
   swSource.includes('function fallbackCacheKey(requestUrl)') &&
   swSource.includes('cache.match(fallbackKey)') &&
@@ -735,8 +736,12 @@ console.log('Headless camera/input checks: ' + (results.length - failures.length
 for (const result of results) {
   console.log((result.pass ? 'PASS ' : 'FAIL ') + result.name + (result.detail ? ' (' + result.detail + ')' : ''));
 }
-if (failures.length) process.exitCode = 1;
 
+check('campaign module, dungeon completion event and frame update are wired',
+  indexSource.includes('js/campaign.js?v=20261205-campaign-v1') &&
+  fs.readFileSync(path.join(jsDir, 'campaign.js'), 'utf8').includes("G.events.on('dungeonCleared'") &&
+  dungeonSource.includes("G.events.emit('dungeonCleared'") &&
+  mainSource.includes('G.campaign.update(raw)'));
 check('Developer Mode code gate and allowlisted QA module are included without arbitrary code execution',
   indexSource.includes('js/dev-mode.js?v=20261116-devtools-profile-v35') &&
   menuSource.includes('id="menu-dev"') &&
@@ -746,3 +751,6 @@ check('Developer Mode code gate and allowlisted QA module are included without a
 check('Dev Mode save sandbox and test actor removal are wired',
   fs.readFileSync(path.join(jsDir, 'save.js'), 'utf8').includes('S.setDevSandbox = function (enabled)') &&
   fs.readFileSync(path.join(jsDir, 'enemies.js'), 'utf8').includes('E.remove = function (enemy)'));
+
+
+if (failures.length) process.exitCode = 1;

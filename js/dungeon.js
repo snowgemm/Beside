@@ -340,6 +340,7 @@
     return out;
   };
   D.isCleared = function (k) { return !!cleared[k]; };
+  D.clearedCount = function () { return Object.keys(cleared).filter(function (key) { return !!cleared[key]; }).length; };
 
   D.update = function (dt) {
     if (busy) return;
@@ -368,7 +369,9 @@
       for (s = 0; s < 80; s++) { item = rollChest(run.level + 1, h32(run.seed, 9000 + s, 0xB055), 1.2); if (item.rarity >= 2) break; }
       L.spawnDrop(item, d.x, d.z, 0.5, d.y + 1);
       room.state = 'cleared'; room.doors.forEach(function (x) { setDoor(x, false); });
+      var newlyCleared = !cleared[run.key];
       cleared[run.key] = true; if (gates[run.key]) V.setCleared(gates[run.key], true);
+      if (newlyCleared) G.events.emit('dungeonCleared', { key: run.key, count: D.clearedCount() });
       var o = V.portal(), bx = room.mk.B[0] + 0.5, bz = room.mk.B[1] + 0.5;
       o.position.set(bx, FLOOR, bz); run.grp.add(o); run.portal = o;
       run.inter.push({ x: bx, y: FLOOR, z: bz, r: 2.6, label: 'Rời hầm ngục', act: exitRun });

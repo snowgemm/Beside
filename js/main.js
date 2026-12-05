@@ -347,6 +347,7 @@
     G.sky.update(G.paused ? 0 : dt);
     G.fx.update(G.paused ? 0 : dt, p.x, p.y, p.z);
     G.minimap.update(raw);
+    if (G.campaign) G.campaign.update(raw);
     if (profilingEnabled) { environmentCpuMs = performance.now() - stageStart; stageStart = performance.now(); }
     // Keep chunk generation within a small CPU budget; allow more work only after measured frame time shows spare headroom.
     var chunkBudget = touch ? 1.4 : 2.4;
