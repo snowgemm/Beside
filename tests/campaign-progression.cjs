@@ -61,7 +61,7 @@ window.Game.events.emit('enemyDied', { type: 'boss' });
 window.Game.events.emit('bossDied', {});
 assert.strictEqual(campaign.state.kills, 1, 'boss lifecycle is excluded from regular kills');
 assert.strictEqual(campaign.state.bosses, 1, 'boss lifecycle uses its dedicated counter');
-campaign.update(0.7);
+for (let frame = 0; frame < 12; frame++) campaign.update(0.1);
 const objective = document.body.children.find(node => node.id === 'beside-objective');
 assert(objective && objective.textContent.includes('30m'), 'nearest dungeon objective appears');
 window.Game.dungeon.count = 3;
