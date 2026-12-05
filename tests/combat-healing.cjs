@@ -91,7 +91,21 @@ function createFixture() {
       if (!elements.has(id)) elements.set(id, makeElement());
       return elements.get(id);
     },
-    createElement() { return makeElement(); },
+    createElement(tag) {
+      if (tag === 'canvas') {
+        return {
+          width: 32,
+          height: 32,
+          getContext() {
+            return {
+              createRadialGradient() { return { addColorStop() {} }; },
+              fillRect() {}
+            };
+          }
+        };
+      }
+      return makeElement();
+    },
     addEventListener() {}
   };
   const window = {
