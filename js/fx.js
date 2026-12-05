@@ -2,6 +2,7 @@
   var G = window.Game = window.Game || {};
   var MAX = 300, AMB = 36, F = G.fx = {}, particleLevel = 'medium', emitEvery = 2, emitSerial = 0, ambientLimit = 18;
   var P, C, pa, ca, pts, T = 0, next = AMB;
+  var slashMesh = null, slashMat = null, slashT = 0, slashDur = 0.18, slashYaw = 0;
   var CH = 24, chM = null, chD, chCol, chN = 0, chAct = 0, chx = new Float32Array(CH), chy = new Float32Array(CH), chz = new Float32Array(CH), chvx = new Float32Array(CH), chvy = new Float32Array(CH), chvz = new Float32Array(CH), chl = new Float32Array(CH);
   var vx = new Float32Array(MAX), vy = new Float32Array(MAX), vz = new Float32Array(MAX), life = new Float32Array(MAX), grav = new Float32Array(MAX);
   var bx = new Float32Array(AMB), by = new Float32Array(AMB), bz = new Float32Array(AMB), ph = new Float32Array(AMB), sp = new Float32Array(AMB);
@@ -51,6 +52,22 @@
     chD.scale.set(0, 0, 0); chD.updateMatrix();
     for (i = 0; i < CH; i++) { chM.setMatrixAt(i, chD.matrix); chM.setColorAt(i, chCol.setHex(0x808080)); }
     scene.add(chM);
+    var sPos = [], sIdx = [], segs = 10, iR = 0.55, oR = 1.0, a0 = -0.95, a1 = 0.95;
+    for (i = 0; i <= segs; i++) {
+      var u = i / segs, ang = a0 + (a1 - a0) * u, ca2 = Math.cos(ang), sa2 = Math.sin(ang);
+      var thick = Math.sin(u * Math.PI), rIn = oR - (oR - iR) * (0.35 + 0.65 * thick);
+      sPos.push(sa2 * rIn, 0, -ca2 * rIn, sa2 * oR, 0, -ca2 * oR);
+      if (i < segs) { var b2 = i * 2; sIdx.push(b2, b2 + 1, b2 + 2, b2 + 1, b2 + 3, b2 + 2); }
+    }
+    var sGeo = new THREE.BufferGeometry();
+    sGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+    sGeo.setIndex(sIdx);
+    slashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, fog: false });
+    slashMesh = new THREE.Mesh(sGeo, slashMat);
+    slashMesh.visible = false;
+    slashMesh.frustumCulled = false;
+    slashMesh.userData.noShadow = true;
+    scene.add(slashMesh);
   };
   // block debris: up to 24 pooled cubes (one InstancedMesh), gravity + bounce, 0.8 s
   F.chips = function (x, y, z, color, n) {
@@ -112,15 +129,39 @@
     } else if (kind === 'splash') {
       n = Math.round(12 * sc);
       for (i = 0; i < n; i++) { a = rnd(0, 6.283); s = rnd(0.6, 2) * sc; j = rnd(0.9, 1); emit(x + rnd(-0.3, 0.3), y, z + rnd(-0.3, 0.3), Math.cos(a) * s, rnd(2.5, 5) * Math.min(sc, 1.5), Math.sin(a) * s, 12, rnd(0.4, 0.7), 0.7 * j, 0.86 * j, j); }
+    } else if (kind === 'heal') {
+      for (i = 0; i < 10; i++) { a = rnd(0, 6.283); s = rnd(0.25, 0.75); j = rnd(0.85, 1); emit(x + Math.cos(a) * 0.45, y + rnd(0.1, 0.9), z + Math.sin(a) * 0.45, Math.cos(a) * s, rnd(1.4, 2.6), Math.sin(a) * s, -0.6, rnd(0.55, 0.9), 0.35 * j, 0.96 * j, 0.45 * j); }
     } else if (kind === 'blockbreak' || kind === 'blockplace') {
       var brk = kind === 'blockbreak'; n = brk ? 12 : 6; r = c ? c[0] : 0.5; g = c ? c[1] : 0.45; b = c ? c[2] : 0.4;
       for (i = 0; i < n; i++) { a = rnd(0, 6.283); s = brk ? rnd(1.5, 4) : rnd(0.8, 1.8); j = rnd(0.75, 1.1); emit(x + rnd(-0.4, 0.4), y + rnd(-0.3, 0.3), z + rnd(-0.4, 0.4), Math.cos(a) * s, brk ? rnd(2, 4) : rnd(1, 2), Math.sin(a) * s, brk ? 14 : 12, brk ? rnd(0.5, 0.9) : rnd(0.35, 0.55), r * j, g * j, b * j); }
     }
   };
+  // Reused 3D melee arc; its geometry/material are created once in init and never allocated per strike.
+  F.slash = function (x, y, z, yaw, reach, color) {
+    if (!slashMesh || !slashMat) return;
+    slashT = slashDur;
+    slashYaw = yaw || 0;
+    var sc = Math.max(1.2, (reach || 2.2) * 0.88);
+    slashMesh.position.set(x, y, z);
+    slashMesh.scale.set(sc, 1, sc);
+    slashMesh.rotation.set(0.12, slashYaw - 0.35, -0.18);
+    if (slashMat.color && slashMat.color.setHex) slashMat.color.setHex(color > 0 ? color : 0xfff2cc);
+    slashMat.opacity = 0.78;
+    slashMesh.visible = true;
+  };
   F.update = function (dt, px, py, pz) {
     if (!pts) return;
     T += dt;
     if (chAct && dt > 0) chipsUpdate(dt);
+    if (slashT > 0 && dt > 0 && slashMesh) {
+      slashT -= dt;
+      if (slashT <= 0) { slashT = 0; slashMesh.visible = false; }
+      else {
+        var sp2 = 1 - slashT / slashDur;
+        slashMesh.rotation.y = slashYaw - 0.35 + sp2 * 0.7;
+        if (slashMat) slashMat.opacity = (1 - sp2) * 0.78;
+      }
+    }
     var D = G.dungeon, inD = D && D.active, W = G.world, night = G.sky ? G.sky.night : 0, i, k, h, dx, dz, bl;
     for (i = 0; i < AMB; i++) { // ambient: pollen by day, fireflies at night
       k = i * 3;

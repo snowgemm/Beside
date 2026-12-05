@@ -80,6 +80,7 @@
   A.play = function (n) {
     if (!A.ctx || A.ctx.state !== 'running') return;
     if (n === 'swing') noise(0.14, 0.5, 700, 2600);
+    else if (n === 'heal') { tone('sine', 520, 780, 0.14, 0.24); tone('triangle', 780, 1040, 0.18, 0.18); }
     else if (n === 'hit') { tone('square', 220, 70, 0.12, 0.35); noise(0.08, 0.4, 1500, 500); }
     else if (n === 'hurt') tone('sawtooth', 320, 110, 0.28, 0.4);
     else if (n === 'death') { tone('square', 420, 50, 0.4, 0.35); noise(0.3, 0.4, 1200, 200); }
@@ -104,7 +105,7 @@
   ATTACK_TIMING.hitTime = ATTACK_TIMING.duration * (ATTACK_TIMING.windup + (1 - ATTACK_TIMING.windup) * ATTACK_TIMING.strike * ATTACK_TIMING.impact);
   C.attackTiming = ATTACK_TIMING;
   var cam, hpFill, hpText, hpGhost, hpBox, dodgeBtn, fade, lastHp = -1, lastMax = -1, attackCd = 0, dodgeCd = 0, deadT = 0, deathShown = false, lastCd = -1, lastWpn;
-  var attackState = null, pool = [], POOL = 12, activeN = 0, pv = null;
+  var attackState = null, pool = [], POOL = 12, activeN = 0, pv = null, combatIdleT = 0, regenTickT = 0;
 
   C.init = function (camera) {
     cam = camera; pv = new THREE.Vector3();
@@ -145,6 +146,10 @@
 
   function resolveAttack() {
     var P = G.player, w = P.weapon, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), list = G.enemies.list;
+    if (G.fx && G.fx.slash) {
+      var eqW = P.equip && P.equip.weapon, rar = eqW && G.items && G.items.RARITIES && G.items.RARITIES[eqW.rarity];
+      G.fx.slash(P.pos.x, P.pos.y + 1.05, P.pos.z, P.yaw, w.reach, rar && eqW.rarity > 0 ? rar.hex : 0xfff2cc);
+    }
     for (var i = 0; i < list.length; i++) {
       var e = list[i];
       if (e.dead) continue;
@@ -170,7 +175,7 @@
   C.attack = function () {
     var P = G.player, w = P.weapon;
     if (attackCd > 0 || P.dead || P.rollT > 0 || attackState) return false;
-    attackCd = w.cooldown; P.swingT = ATTACK_TIMING.duration; attackState = { elapsed: 0 }; A.play('swing');
+    attackCd = w.cooldown; combatIdleT = 0; regenTickT = 0; P.swingT = ATTACK_TIMING.duration; attackState = { elapsed: 0 }; A.play('swing');
     return true;
   };
 
@@ -182,7 +187,7 @@
     var sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), mx = I.moveX, mz = I.moveZ;
     var wx = -sy * mz + cy * mx, wz = -cy * mz - sy * mx, l = Math.sqrt(wx * wx + wz * wz);
     if (l < 0.1) { wx = -sy; wz = -cy; l = 1; }
-    P.rollDir.x = wx / l; P.rollDir.z = wz / l; P.rollT = 0.35; dodgeCd = 1.0; A.play('swing');
+    P.rollDir.x = wx / l; P.rollDir.z = wz / l; P.rollT = 0.35; dodgeCd = 1.0; combatIdleT = 0; regenTickT = 0; A.play('swing');
     return true;
   };
 
@@ -190,7 +195,7 @@
     var P = G.player;
     if (P.dead || P.rollT > 0 || P.iframes > 0) return false;
     dmg = Math.max(1, Math.round(dmg * (1 - P.dr)));
-    P.health = Math.max(0, P.health - dmg); P.iframes = 0.6;
+    P.health = Math.max(0, P.health - dmg); P.iframes = 0.6; combatIdleT = 0; regenTickT = 0;
     var dx = P.pos.x - fx, dz = P.pos.z - fz, d = Math.max(0.001, Math.sqrt(dx * dx + dz * dz));
     P.knock(dx / d * 7, 4, dz / d * 7); P.shake = 0.3;
     A.play('hurt'); C.number(P.pos.x, P.pos.y + 2, P.pos.z, dmg, '#ff6666', 'hurt'); C.haptic();
@@ -198,7 +203,20 @@
     return true;
   };
 
+  C.healPlayer = function (amount, silent) {
+    var P = G.player, requested = Number(amount);
+    if (!P || P.dead || !isFinite(P.health) || !isFinite(P.maxHealth) || P.maxHealth <= P.health || !isFinite(requested) || requested <= 0) return 0;
+    var gained = Math.min(Math.max(1, Math.round(requested)), P.maxHealth - P.health);
+    if (!(gained > 0)) return 0;
+    P.health = Math.min(P.maxHealth, P.health + gained);
+    if (!silent) A.play('heal');
+    if (pool.length) C.number(P.pos.x, P.pos.y + 2, P.pos.z, gained, '#5fe05f', 'heal');
+    if (G.fx && G.fx.burst) G.fx.burst(P.pos.x, P.pos.y + 0.5, P.pos.z, 'heal');
+    return gained;
+  };
+
   C.update = function (dt) {
+    dt = isFinite(dt) && dt > 0 ? dt : 0;
     var P = G.player, I = G.input, startedAttack = false, startedDodge = false;
     if (attackCd > 0) attackCd -= dt;
     if (dodgeCd > 0) dodgeCd -= dt;
@@ -220,6 +238,20 @@
       } else if (P.rollT > 0 && attackState) cancelAttack();
     }
     I.attackQ = I.dodgeQ = false;
+    // Start gentle regeneration only after six seconds without combat, and only in the overworld.
+    if (!P.dead && !(G.dungeon && G.dungeon.active)) {
+      combatIdleT += dt;
+      if (combatIdleT >= 6 && P.health < P.maxHealth) {
+        regenTickT += dt;
+        if (regenTickT >= 1.2) {
+          regenTickT = 0;
+          C.healPlayer(Math.max(2, Math.round(P.maxHealth * 0.05)), true);
+        }
+      } else regenTickT = 0;
+    } else {
+      combatIdleT = 0;
+      regenTickT = 0;
+    }
     if (P.health !== lastHp || P.maxHealth !== lastMax) {
       lastHp = P.health; lastMax = P.maxHealth;
       var pc = Math.max(0, P.health / P.maxHealth * 100);

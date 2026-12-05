@@ -602,11 +602,12 @@ check('buttons provide subtle press feedback without replacing layout transforms
   styleSource.includes('button:active{scale:.97;filter:brightness(1.12)}') &&
   indexSource.includes('css/style.css?v=20261126-motion-v2'));
 check('offline cache is bumped and versioned local assets prevent stale code from loading',
-  swSource.includes("CACHE_NAME = 'besidevalley-shell-v37'") &&
+  swSource.includes("CACHE_NAME = 'besidevalley-shell-v38-1'") &&
   swSource.includes("url.searchParams.get('v')") &&
   swSource.includes('function fallbackCacheKey(requestUrl)') &&
   swSource.includes('cache.match(fallbackKey)') &&
-  indexSource.includes('20261116-devtools-profile-v35'));
+  indexSource.includes('js/combat.js?v=20261205-v38-1') &&
+  indexSource.includes('js/fx.js?v=20261205-v38-1'));
 check('player jump input triggers a short takeoff pose independent of refresh rate',
   rigSource.includes("state === 'jump'") && rigSource.includes('this.jumpT = 0.32') &&
   rigSource.includes('var jumpPulse = Math.sin') && playerSource.includes("rig.play('jump'"));

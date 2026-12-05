@@ -299,3 +299,12 @@ Stage 16 (hidden-page simulation and audio lifecycle; 2026-11-04):
 
 
 - Developer test actor quota (build `20261116-devtools-profile-v35`): up to three tracked QA actors may be added beyond the natural-world enemy cap, with a combined hard limit of 23. No naturally spawned enemy is removed to make room.
+
+## Stage 32 — melee feedback and overworld healing (2026-12-05)
+- Added a pooled 3D melee slash arc that is created once with the FX scene and animated at the existing delayed attack-impact tick; repeated attacks do not allocate new geometry or materials.
+- Added `Game.combat.healPlayer(amount, silent)` with finite-positive input validation, max-HP clamping, pooled green healing numbers, healing particles and optional synthesized heal audio.
+- Added passive overworld regeneration after six seconds without attacking, dodging or taking damage. It restores 5% of max HP (minimum 2 HP) every 1.2 seconds; the timer resets on combat activity, death or dungeon entry.
+- No potion/consumable item or inventory use flow was added. The healing API is available for a later consumable design; current automatic regeneration is the only in-game caller.
+- Added focused regression coverage for heal validation/capping, silent healing, particle/audio feedback, overworld timing, dungeon exclusion, combat timer resets and slash animation.
+- Bumped modified script query tokens and Service Worker shell cache to v38.1.
+- CI verification covers deterministic game logic and a headless Three.js test double. Actual combat feel, particle readability, audio mixing and sustained Android performance still require a physical-device playtest.
